@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ArzTouch — Key Portal</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, sans-serif; background: #f0f6ff; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .card { background: #fff; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,100,255,0.12); max-width: 440px; width: 100%; padding: 40px 32px; border: 1px solid #dbeafe; }
+  h1 { color: #1e40af; font-size: 28px; font-weight: 800; margin-bottom: 4px; }
+  .sub { color: #64748b; font-size: 13px; margin-bottom: 32px; }
+  .btn { width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 12px; transition: .2s; }
+  .btn-primary { background: linear-gradient(135deg, #2563eb, #3b82f6); color: #fff; }
+  .btn-primary:hover { background: linear-gradient(135deg, #1d4ed8, #2563eb); }
+  .btn-secondary { background: #eff6ff; color: #1e40af; border: 1.5px solid #bfdbfe; }
+  .btn:disabled { opacity: .6; cursor: not-allowed; }
+  .input { width: 100%; padding: 14px; border: 1.5px solid #bfdbfe; border-radius: 12px; font-size: 16px; margin-bottom: 12px; outline: none; color: #1e40af; font-weight: 600; }
+  .input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
+  .result { margin-top: 20px; padding: 16px; border-radius: 12px; background: #eff6ff; border: 1px dashed #93c5fd; font-size: 14px; color: #1e40af; word-break: break-all; font-family: monospace; text-align: center; display: none; }
+  .result.show { display: block; }
+  .result b { font-size: 20px; display: block; margin-top: 6px; letter-spacing: 1px; }
+  .hidden { display: none; }
+  .timer { text-align: center; color: #64748b; font-size: 13px; margin-bottom: 12px; }
+  .divider { text-align: center; color: #94a3b8; font-size: 12px; margin: 20px 0 16px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>ArzTouch</h1>
+  <p class="sub">Dapatkan license key untuk aktifkan aplikasi</p>
+
+  <button class="btn btn-primary" id="btnAd" onclick="startAd()">🎬 Ambil Key Pakai Iklan</button>
+  <div class="timer hidden" id="timerText"></div>
+
+  <div class="divider">— ATAU —</div>
+  <input class="input" id="accessKey" placeholder="Masukkan key akses (190912)" maxlength="6" inputmode="numeric">
+  <button class="btn btn-secondary" onclick="claimDirect()">🔑 Ambil Key Langsung</button>
+
+  <div class="result" id="result">
+    <span style="font-size:12px;color:#64748b;">KEY KAMU:</span>
+    <b id="keyText"></b>
+  </div>
+</div>
+
+<script>
+  const ACCESS_KEY = "190912";
+  const AD_SECONDS = 5;
+
+  function showKey(key) {
+    document.getElementById("result").classList.add("show");
+    document.getElementById("keyText").textContent = key;
+    document.getElementById("btnAd").disabled = true;
+  }
+
+  async function fetchKey(payload) {
+    const res = await fetch("/.netlify/functions/getkey", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const j = await res.json();
+    if (!res.ok) throw new Error(j.error || "gagal");
+    return j.key;
+  }
+
+  function startAd() {
+    const btn = document.getElementById("btnAd");
+    const timer = document.getElementById("timerText");
+    btn.disabled = true;
+    let left = AD_SECONDS;
+    timer.classList.remove("hidden");
+    timer.textContent = `Menyiapkan iklan... ${left}s`;
+
+    const t = setInterval(async () => {
+      left--;
+      timer.textContent = left > 0 ? `Menyiapkan iklan... ${left}s` : "Memverifikasi...";
+      if (left <= 0) {
+        clearInterval(t);
+        try {
+          // token simulasi; di produksi diganti token dari provider iklan
+          const token = crypto.randomUUID();
+          const key = await fetchKey({ mode: "ad", ad_token: token });
+          timer.textContent = "Iklan selesai ✓";
+          showKey(key);
+        } catch (e) {
+          timer.textContent = "Gagal: " + e.message;
+          btn.disabled = false;
+        }
+      }
+    }, 1000);
+  }
+
+  async function claimDirect() {
+    const input = document.getElementById("accessKey").value.trim();
+    if (input !== ACCESS_KEY) { alert("Key akses salah!"); return; }
+    try {
+      const key = await fetchKey({ mode: "direct", access_key: input });
+      showKey(key);
+    } catch (e) {
+      alert("Gagal: " + e.message);
+    }
+  }
+</script>
+</body>
+</html>
